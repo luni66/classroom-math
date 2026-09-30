@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Periodo delle funzioni goniometriche</title>
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f4f6fa; --text: #1c2430; --muted: #5d6b7e;
+    --grid: #e3e8ef; --axis: #44515f; --curve: #1f5fbf; --ref: #9aa7b8;
+    --period: #e07b00; --period-fill: rgba(224,123,0,.12); --asym: #c0392b;
+    --c1: #2e9d57; --c2: #8e44ad;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.25rem; margin: 0 0 12px; }
+  .panel { background: var(--panel); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+  .row + .row { margin-top: 10px; }
+  .fn label.opt { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px;
+                  font-size: 1.05rem; cursor: pointer; }
+  .slider { flex: 1 1 280px; display: flex; align-items: center; gap: 10px; }
+  .slider input[type=range] { flex: 1; min-width: 0; }
+  input[type=number] { width: 80px; padding: 4px 6px; font-size: 1rem; border: 1px solid #c4ccd8;
+                       border-radius: 6px; background: #fff; color: var(--text); }
+  .formula { font-size: 1.5rem; }
+  .formula math { font-size: 1.5rem; }
+  .period { font-size: 1.2rem; line-height: 2.1; }
+  .period math { font-size: 1.25rem; }
+  .note { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+  canvas { width: 100%; height: 440px; display: block; background: #fff;
+           border: 1px solid #d5dbe5; border-radius: 10px; touch-action: pan-y; }
+  .legend { color: var(--muted); font-size: .9rem; margin-top: 8px; display: flex; gap: 16px; flex-wrap: wrap; }
+  .sw { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+  button, select { padding: 5px 10px; border: 1px solid #c4ccd8; background: #fff; border-radius: 6px;
+                   cursor: pointer; color: var(--text); font-size: .95rem; }
+  .hidden { display: none !important; }
+  @media (max-width: 600px) { canvas { height: 320px; } .formula, .formula math { font-size: 1.25rem; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Periodo delle funzioni goniometriche</h1>
+
+  <div class="panel">
+    <div class="row">
+      <div class="fn">
+        <label class="opt"><input type="radio" name="fn" value="sin" checked> y = sin(ax)</label>
+        <label class="opt"><input type="radio" name="fn" value="cos"> y = cos(ax)</label>
+        <label class="opt"><input type="radio" name="fn" value="tan"> y = tan(ax)</label>
+        <label class="opt"><input type="radio" name="fn" value="combo"> y = sin(ax) + cos(bx)</label>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="slider">
+        <span><b>a</b> =</span>
+        <input type="range" id="aRange" min="-6" max="6" step="0.05" value="1">
+        <input type="number" id="aNum" min="-6" max="6" step="0.01" value="1">
+        <button id="aReset">a = 1</button>
+      </div>
+      <div class="slider combo-only hidden">
+        <span><b>b</b> =</span>
+        <input type="range" id="bRange" min="-6" max="6" step="0.05" value="1">
+        <input type="number" id="bNum" min="-6" max="6" step="0.01" value="1">
+        <button id="bReset">b = 1</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <label class="simple-only"><input type="checkbox" id="showRef" checked> grafico di riferimento (a = 1)</label>
+      <label class="combo-only hidden"><input type="checkbox" id="showComp" checked> mostra le due componenti</label>
+      <label><input type="checkbox" id="showPeriod" checked> evidenzia un periodo</label>
+      <label>finestra x:
+        <select id="win">
+          <option value="1" selected>da −2π a 2π</option>
+          <option value="2">da −4π a 4π</option>
+          <option value="4">da −8π a 8π</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="formula" id="formula"></div>
+    <div class="period" id="period"></div>
+    <div class="note" id="note"></div>
+  </div>
+
+  <canvas id="cv"></canvas>
+  <div class="legend">
+    <span><span class="sw" style="border-color:var(--curve)"></span><span id="legMain">y = sin(ax)</span></span>
+    <span class="simple-only"><span class="sw" style="border-color:var(--ref);border-top-style:dashed"></span><span id="legRef">riferimento y = sin(x)</span></span>
+    <span class="combo-only hidden"><span class="sw" style="border-color:var(--c1);border-top-style:dashed"></span>sin(ax)</span>
+    <span class="combo-only hidden"><span class="sw" style="border-color:var(--c2);border-top-style:dashed"></span>cos(bx)</span>
+    <span><span class="sw" style="border-color:var(--period)"></span>periodo T (da x = 0 a x = T)</span>
+    <span class="tan-only hidden"><span class="sw" style="border-color:var(--asym);border-top-style:dashed"></span>asintoti</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  const PI = Math.PI;
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const fns = { sin: Math.sin, cos: Math.cos, tan: Math.tan };
+  // a e b sono sempre arrotondati a due decimali: così a, b e a/b sono razionali
+  const state = { fn: 'sin', a: 1, b: 1, s: 1 };
+  const EPS = 1e-9;
+  // parentesi senza spaziatura extra e applicazione di funzione (come \sin(x) in LaTeX)
+  const LP = '<mo stretchy="false" lspace="0" rspace="0">(</mo>', RP = '<mo stretchy="false" lspace="0" rspace="0">)</mo>', AF = '<mo>&#x2061;</mo>';
+
+  // ---------- utilità numeriche e di formattazione ----------
+  function fmt(v, d = 3) {
+    return (Math.round(v * 10 ** d) / 10 ** d).toString().replace('.', ',').replace('-', '−');
+  }
+  function gcd(x, y) { x = Math.abs(x); y = Math.abs(y); while (y) { [x, y] = [y, x % y]; } return x; }
+  const hund = v => Math.round(Math.abs(v) * 100);          // |v| in centesimi (intero)
+
+  // T = (n/d)·π come frazione ridotta
+  function piFrac(n, d) { const g = gcd(n, d); return { n: n / g, d: d / g }; }
+
+  // MathML di (n/d)·π
+  function piML(f) {
+    const num = (f.n === 1 ? '' : '<mn>' + f.n + '</mn>') + '<mi>π</mi>';
+    if (f.d === 1) return num;
+    return '<mfrac><mrow>' + num + '</mrow><mn>' + f.d + '</mn></mfrac>';
+  }
+  // testo semplice di (n/d)·π, per il canvas
+  function piTxt(f) {
+    const num = (f.n === 1 ? '' : f.n) + 'π';
+    return f.d === 1 ? num : num + '/' + f.d;
+  }
+  // MathML dell'argomento k·x, scritto come in LaTeX: x, −x, 2x, 0,5x
+  function argML(k) {
+    if (Math.abs(k) < EPS) return '<mn>0</mn>';
+    if (Math.abs(Math.abs(k) - 1) < EPS) return (k < 0 ? '<mo>−</mo>' : '') + '<mi>x</mi>';
+    return '<mn>' + fmt(k, 2) + '</mn><mo>&#x2062;</mo><mi>x</mi>';
+  }
+  const absML = v => '<mn>' + fmt(Math.abs(v), 2) + '</mn>';
+  const periods = n => n === 1 ? '1 periodo' : n + ' periodi';
+
+  // etichetta del multiplo k·(π/2)
+  function piLabel(k) {
+    if (k === 0) return '0';
+    const sign = k < 0 ? '−' : '';
+    const n = Math.abs(k);
+    if (n === 1) return sign + 'π/2';
+    if (n % 2 === 0) return sign + (n / 2 === 1 ? '' : (n / 2)) + 'π';
+    return sign + n + 'π/2';
+  }
+
+  // ---------- periodo ----------
+  // restituisce { T, f, kind }: T numerico, f = frazione di π, T = null se non c'è periodo minimo
+  function periodOf() {
+    const { fn, a, b } = state;
+    const A = hund(a), B = hund(b);
+    if (fn !== 'combo') {
+      if (A === 0) return { T: null, kind: 'const' };
+      const f = piFrac((fn === 'tan' ? 1 : 2) * 100, A);   // T = (π o 2π)/|a|
+      return { T: f.n / f.d * PI, f, kind: 'simple' };
+    }
+    if (A === 0 && B === 0) return { T: null, kind: 'const' };
+    if (B === 0) { const f = piFrac(200, A); return { T: f.n / f.d * PI, f, kind: 'onlySin' }; }
+    if (A === 0) { const f = piFrac(200, B); return { T: f.n / f.d * PI, f, kind: 'onlyCos' }; }
+    const G = gcd(A, B);
+    const f = piFrac(200, G);                               // mcm(T1, T2)
+    return {
+      T: f.n / f.d * PI, f, kind: 'both',
+      f1: piFrac(200, A), f2: piFrac(200, B),
+      k1: A / G, k2: B / G                                  // T = k1·T1 = k2·T2
+    };
+  }
+
+  // ---------- testi informativi ----------
+  function updateInfo() {
+    const { fn, a, b } = state;
+    const fEl = $('formula'), pEl = $('period'), nEl = $('note');
+    if (fn === 'combo') {
+      fEl.innerHTML = '<math display="inline"><mi>y</mi><mo>=</mo><mi>sin</mi>' + AF + LP + argML(a) +
+        RP + '<mo>+</mo><mi>cos</mi>' + AF + LP + argML(b) + RP + '</math>';
+      $('legMain').textContent = 'y = sin(ax) + cos(bx)';
+    } else {
+      fEl.innerHTML = '<math display="inline"><mi>y</mi><mo>=</mo><mi>' + fn + '</mi>' + AF + LP +
+        argML(a) + RP + '</math>';
+      $('legMain').textContent = 'y = ' + fn + '(ax)';
+      $('legRef').textContent = 'riferimento y = ' + fn + '(x)';
+    }
+
+    const info = periodOf();
+    if (info.kind === 'const') {
+      pEl.textContent = 'La funzione è costante: non ha un periodo minimo.';
+      nEl.textContent = '';
+      return;
+    }
+    const approx = '<mo>≈</mo><mn>' + fmt(info.T, 3) + '</mn>';
+    if (info.kind === 'simple') {
+      const base = fn === 'tan' ? '<mi>π</mi>' : '<mn>2</mn><mi>π</mi>';
+      pEl.innerHTML = '<math display="inline" displaystyle="true"><mi>T</mi><mo>=</mo><mfrac><mrow>' + base +
+        '</mrow><mrow><mo>|</mo><mi>a</mi><mo>|</mo></mrow></mfrac><mo>=</mo><mfrac><mrow>' + base +
+        '</mrow>' + absML(a) + '</mfrac><mo>=</mo>' + piML(info.f) + approx + '</math>';
+      let msg = Math.abs(a) > 1 ? '|a| > 1: il grafico si comprime orizzontalmente (periodo più corto).'
+              : Math.abs(a) < 1 ? '|a| < 1: il grafico si dilata orizzontalmente (periodo più lungo).'
+              : '|a| = 1: periodo uguale a quello della funzione base.';
+      if (a < 0) msg += fn === 'cos'
+        ? ' Con a < 0 il grafico non cambia, perché cos(−ax) = cos(ax): il coseno è una funzione pari.'
+        : ' Con a < 0 il grafico è simmetrico rispetto all’asse y di quello con |a| (' + fn + ' è dispari: ' +
+          fn + '(−ax) = −' + fn + '(ax)); il periodo dipende solo da |a|.';
+      nEl.textContent = msg;
+    } else if (info.kind === 'onlySin' || info.kind === 'onlyCos') {
+      const par = info.kind === 'onlySin' ? 'a' : 'b';
+      const v = info.kind === 'onlySin' ? a : b;
+      pEl.innerHTML = 'Un solo termine non è costante, quindi <math display="inline" displaystyle="true"><mi>T</mi><mo>=</mo>' +
+        '<mfrac><mrow><mn>2</mn><mi>π</mi></mrow><mrow><mo>|</mo><mi>' + par + '</mi><mo>|</mo></mrow></mfrac>' +
+        '<mo>=</mo><mfrac><mrow><mn>2</mn><mi>π</mi></mrow>' + absML(v) + '</mfrac><mo>=</mo>' + piML(info.f) + approx + '</math>';
+      nEl.textContent = info.kind === 'onlySin'
+        ? 'Con b = 0 il termine cos(bx) vale sempre 1: sposta il grafico in alto di 1 ma non influisce sul periodo.'
+        : 'Con a = 0 il termine sin(ax) vale sempre 0: non influisce sul periodo.';
+    } else {
+      pEl.innerHTML =
+        '<math display="inline" displaystyle="true"><msub><mi>T</mi><mn>1</mn></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mi>π</mi></mrow><mrow><mo>|</mo><mi>a</mi><mo>|</mo></mrow></mfrac><mo>=</mo>' + piML(info.f1) + '</math>' +
+        ' &nbsp;&nbsp;&nbsp; ' +
+        '<math display="inline" displaystyle="true"><msub><mi>T</mi><mn>2</mn></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mi>π</mi></mrow><mrow><mo>|</mo><mi>b</mi><mo>|</mo></mrow></mfrac><mo>=</mo>' + piML(info.f2) + '</math><br>' +
+        '<math display="inline" displaystyle="true"><mi>T</mi><mo>=</mo><mi>mcm</mi>' + AF + LP + '<msub><mi>T</mi><mn>1</mn></msub><mo>,</mo><msub><mi>T</mi><mn>2</mn></msub>' + RP +
+        '<mo>=</mo>' + piML(info.f) + approx + '</math>';
+      let msg;
+      if (info.k1 === 1 && info.k2 === 1) {
+        msg = '|a| = |b|: i due termini hanno lo stesso periodo e la somma è ancora una sinusoide con periodo T.';
+      } else {
+        msg = 'T è il più piccolo multiplo comune dei due periodi: contiene ' + periods(info.k1) +
+          ' di sin(ax) e ' + periods(info.k2) + ' di cos(bx).';
+      }
+      msg += ' La somma è periodica solo se a/b è razionale (con a e b a due decimali lo è sempre).';
+      if (info.T > 40 * PI) msg += ' Con questi valori il periodo è molto lungo.';
+      nEl.textContent = msg;
+    }
+  }
+
+  // ---------- disegno ----------
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const r = cv.getBoundingClientRect();
+    cv.width = Math.round(r.width * dpr);
+    cv.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function draw() {
+    const W = cv.clientWidth, H = cv.clientHeight;
+    const L = 42, R = 14, Tm = 14, B = 30;
+    const pw = W - L - R, ph = H - Tm - B;
+    const XMIN = -2 * PI * state.s, XMAX = 2 * PI * state.s;
+    const YMIN = -3, YMAX = 3;
+    const X = x => L + (x - XMIN) / (XMAX - XMIN) * pw;
+    const Y = y => Tm + (YMAX - y) / (YMAX - YMIN) * ph;
+    const C = {                                              // colori letti una volta sola
+      grid: cssVar('--grid'), muted: cssVar('--muted'), axis: cssVar('--axis'), curve: cssVar('--curve'),
+      ref: cssVar('--ref'), period: cssVar('--period'), fill: cssVar('--period-fill'),
+      asym: cssVar('--asym'), c1: cssVar('--c1'), c2: cssVar('--c2')
+    };
+    ctx.clearRect(0, 0, W, H);
+    ctx.setLineDash([]);
+
+    // griglia verticale: tacche ogni (π/2)·s
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.strokeStyle = C.grid; ctx.lineWidth = 1; ctx.fillStyle = C.muted;
+    for (let k = -4; k <= 4; k++) {
+      const x = k * PI / 2 * state.s;
+      ctx.beginPath(); ctx.moveTo(X(x), Tm); ctx.lineTo(X(x), Tm + ph); ctx.stroke();
+      // su schermi stretti si scrivono solo le etichette dei multipli pari, per non sovrapporle
+      if (k !== 0 && (pw >= 480 || k % 2 === 0)) ctx.fillText(piLabel(k * state.s), X(x), Y(0) + 4);
+    }
+    // griglia orizzontale
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = YMIN; y <= YMAX; y++) {
+      ctx.beginPath(); ctx.moveTo(L, Y(y)); ctx.lineTo(L + pw, Y(y)); ctx.stroke();
+      if (y !== 0) ctx.fillText(String(y).replace('-', '−'), L - 6, Y(y));
+    }
+    // assi
+    ctx.strokeStyle = C.axis; ctx.fillStyle = C.axis; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(L + pw, Y(0)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(0), Tm); ctx.lineTo(X(0), Tm + ph); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText('x', L + pw - 12, Y(0) - 4);
+    ctx.fillText('y', X(0) + 6, Tm + 14);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.fillText('O', X(0) - 4, Y(0) + 4);
+
+    const { fn, a, b } = state;
+    const clip = () => { ctx.save(); ctx.beginPath(); ctx.rect(L, Tm, pw, ph); ctx.clip(); };
+
+    // branch(x): indice del ramo; quando cambia si solleva la penna (asintoti della tangente)
+    function plot(g, color, width, dash, branch) {
+      clip();
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+      ctx.beginPath();
+      let pen = false, prevBranch = null;
+      const N = Math.ceil(pw * 3);
+      for (let i = 0; i <= N; i++) {
+        const x = XMIN + (XMAX - XMIN) * i / N;
+        const y = g(x);
+        const br = branch ? branch(x) : 0;
+        if (br !== prevBranch) pen = false;
+        prevBranch = br;
+        if (!isFinite(y) || Math.abs(y) > 50) { pen = false; continue; }
+        if (!pen) { ctx.moveTo(X(x), Y(y)); pen = true; } else ctx.lineTo(X(x), Y(y));
+      }
+      ctx.stroke(); ctx.restore();
+    }
+    const tanBranch = k => x => Math.floor((k * x + PI / 2) / PI);
+
+    function asymptotes(color) {
+      if (Math.abs(a) < EPS) return;
+      clip();
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
+      const step = PI / Math.abs(a), x0 = PI / 2 / Math.abs(a);
+      const kmin = Math.floor((XMIN - x0) / step) - 1, kmax = Math.ceil((XMAX - x0) / step) + 1;
+      if (kmax - kmin < 400) {
+        for (let k = kmin; k <= kmax; k++) {
+          const x = x0 + k * step;
+          if (x < XMIN || x > XMAX) continue;
+          ctx.beginPath(); ctx.moveTo(X(x), Tm); ctx.lineTo(X(x), Tm + ph); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // riferimento o componenti
+    if (fn !== 'combo') {
+      if ($('showRef').checked && Math.abs(a - 1) > EPS)
+        plot(fns[fn], C.ref, 1.5, [6, 4], fn === 'tan' ? tanBranch(1) : null);
+      if (fn === 'tan') asymptotes(C.asym);
+    } else if ($('showComp').checked) {
+      plot(x => Math.sin(a * x), C.c1, 1.6, [6, 4]);
+      plot(x => Math.cos(b * x), C.c2, 1.6, [6, 4]);
+    }
+
+    // periodo evidenziato
+    const info = periodOf();
+    if ($('showPeriod').checked && info.T) {
+      const T = info.T;
+      clip();
+      ctx.fillStyle = C.fill;
+      ctx.fillRect(X(0), Tm, X(T) - X(0), ph);
+      ctx.restore();
+      ctx.strokeStyle = C.period; ctx.fillStyle = C.period;
+      ctx.lineWidth = 2; ctx.setLineDash([]);
+      const yb = Y(YMIN * 0.85);
+      const x1 = X(0), x2 = X(Math.min(T, XMAX));
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      const lab = 'T = ' + piTxt(info.f);
+      ctx.textBaseline = 'bottom';
+      if (T <= XMAX + EPS) {
+        ctx.beginPath(); ctx.moveTo(x1, yb); ctx.lineTo(x2, yb); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x1, yb - 6); ctx.lineTo(x1, yb + 6); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x2, yb - 6); ctx.lineTo(x2, yb + 6); ctx.stroke();
+        if (x2 - x1 > ctx.measureText(lab).width + 10) { ctx.textAlign = 'center'; ctx.fillText(lab, (x1 + x2) / 2, yb - 5); }
+        else { ctx.textAlign = 'left'; ctx.fillText(lab, x2 + 6, yb - 2); }
+      } else {
+        // si sceglie il testo più lungo che entra nello spazio a destra di x = 0
+        const room = L + pw - x1 - 12;
+        const opts = [lab + ' (oltre la finestra: ingrandisci la finestra x)', lab + ' (oltre la finestra)', lab];
+        const txt = opts.find(t => ctx.measureText(t).width <= room) || lab;
+        ctx.textAlign = 'left';
+        ctx.fillText(txt, x1 + 6, yb);
+      }
+    }
+
+    // curva principale
+    if (fn === 'combo') plot(x => Math.sin(a * x) + Math.cos(b * x), C.curve, 2.6);
+    else plot(x => fns[fn](a * x), C.curve, 2.6, null, fn === 'tan' ? tanBranch(a) : null);
+  }
+
+  // ---------- interazione ----------
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  function showMode() {
+    const combo = state.fn === 'combo';
+    document.querySelectorAll('.combo-only').forEach(e => e.classList.toggle('hidden', !combo));
+    document.querySelectorAll('.simple-only').forEach(e => e.classList.toggle('hidden', combo));
+    document.querySelectorAll('.tan-only').forEach(e => e.classList.toggle('hidden', state.fn !== 'tan'));
+  }
+  function refresh() { updateInfo(); draw(); }
+
+  function bindParam(key, rangeId, numId, resetId) {
+    const r = $(rangeId), n = $(numId);
+    const norm = v => Math.round(clamp(v, -6, 6) * 100) / 100;
+    // cursore: aggiorna anche il campo numerico
+    r.addEventListener('input', () => {
+      const v = norm(parseFloat(r.value));
+      state[key] = v; n.value = v; refresh();
+    });
+    // campo numerico: durante la digitazione non si riscrive il campo (si potrebbe interrompere "0,")
+    n.addEventListener('input', () => {
+      const v = parseFloat(n.value);
+      if (isNaN(v)) return;
+      state[key] = norm(v); r.value = state[key]; refresh();
+    });
+    // a fine modifica si mostra il valore effettivamente usato
+    n.addEventListener('change', () => { n.value = state[key]; });
+    $(resetId).addEventListener('click', () => { state[key] = 1; r.value = 1; n.value = 1; refresh(); });
+  }
+  bindParam('a', 'aRange', 'aNum', 'aReset');
+  bindParam('b', 'bRange', 'bNum', 'bReset');
+
+  document.querySelectorAll('input[name=fn]').forEach(r =>
+    r.addEventListener('change', e => { state.fn = e.target.value; showMode(); refresh(); }));
+  $('showRef').addEventListener('change', draw);
+  $('showComp').addEventListener('change', draw);
+  $('showPeriod').addEventListener('change', draw);
+  $('win').addEventListener('change', e => { state.s = parseInt(e.target.value, 10); draw(); });
+  window.addEventListener('resize', resize);
+
+  showMode(); updateInfo(); resize();
+})();
+</script>
+</body>
+</html>
